@@ -15,7 +15,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+      KS_B64: ${{ secrets.KEYSTORE_BASE64 || secrets.ANDROID_KEYSTORE_B64 }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -41,15 +41,15 @@ jobs:
       - name: Build Debug APK
         working-directory: android
         env:
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.KEY_ALIAS || secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || secrets.ANDROID_KEY_PASSWORD }}
         run: |
           gradle assembleDebug --no-daemon \
             -PciVersionCode=$GITHUB_RUN_NUMBER \
             -PciVersionName=1.0.$GITHUB_RUN_NUMBER
           if [ -z "$ANDROID_KEYSTORE_FILE" ]; then
-            echo "::warning::Signed with a throwaway debug key. Add the 4 ANDROID_KEYSTORE_* / ANDROID_KEY_* secrets or the next build won't install over this one."
+            echo "::warning::Signed with a throwaway debug key. Add the KEYSTORE_BASE64 / KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD secrets or the next build won't install over this one."
           fi
 
       - name: Upload APK artifact
