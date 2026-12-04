@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Davis Basement — Workshop &amp; Drawer Explorer (v26.0)</title>
+  <title>Davis Basement — Workshop &amp; Drawer Explorer (v26.1)</title>
   <link rel="manifest" href="./manifest.json" />
   <meta name="theme-color" content="#0a0f1d" />
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" integrity="sha512-dLxUelApnYxpLt6K2iomGngnHO83iUvZytA3YjDUCjT0HDOHKXnVYdf3hU4JjM8uEhxf9nD1/ey98U3t2vZ0qQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <style>
     :root {
       --bg: #0a0f1d;
@@ -534,7 +534,7 @@
       <div class="brand">
         <div class="brand-logo">DB</div>
         <div>
-          <div class="brand-title">Davis Basement Workshop <span style="font-size:10.5px;color:#34d399;font-weight:700;margin-left:4px;">v26.0</span></div>
+          <div class="brand-title">Davis Basement Workshop <span style="font-size:10.5px;color:#34d399;font-weight:700;margin-left:4px;">v26.1</span></div>
           <div class="brand-sub">166 Tools · 34 Wall Bays + 73 Drawers · Deep-Zoom PBR 3D</div>
         </div>
       </div>
@@ -1056,7 +1056,7 @@
           <div class="dx-grid">
             ${list.map(d => `
               <button class="g-card ${d.id === drw.id ? 'selected' : ''}" data-drw="${d.id}">
-                <img class="g-thumb" loading="lazy" src="${safeUrl(getLivePhoto('drawer:'+d.id, d.img))}" alt="${esc(d.label)}" />
+                <img class="g-thumb" loading="lazy" src="${esc(safeUrl(getLivePhoto('drawer:'+d.id, d.img)))}" alt="${esc(d.label)}" />
                 <div class="g-info">
                   <div class="g-title">${d.label}</div>
                   <div class="g-desc">${d.items.slice(0,2).join(' · ')}</div>
@@ -1139,7 +1139,7 @@
         </div>
 
         <div id="photo-stage" class="photo-stage">
-          <img src="${safeUrl(getLivePhoto('drawer:'+drw.id, drw.img))}" alt="${esc(drw.label)}" />${hasLivePhoto('drawer:'+drw.id) ? '<span class="live-badge">✨ LIVE UPDATED · PENDING AI REVIEW</span>' : ''}
+          <img src="${esc(safeUrl(getLivePhoto('drawer:'+drw.id, drw.img)))}" alt="${esc(drw.label)}" />${hasLivePhoto('drawer:'+drw.id) ? '<span class="live-badge">✨ LIVE UPDATED · PENDING AI REVIEW</span>' : ''}
           <span class="zoom-hint">🔍 Tap to Zoom</span>
         </div>
 
@@ -2555,7 +2555,7 @@
       }
       const rawWSrc = getWidePhotoForFixture(f.id, f.zone);
       const wSrc = safeUrl(getLivePhoto('fixture:' + f.id, rawWSrc));
-      wp.innerHTML = `<img src="${wSrc}" alt="${f.name} Wide Wall View" style="width:100%;max-height:135px;object-fit:cover;display:block;" /><span style="position:absolute;bottom:6px;right:6px;background:rgba(2,6,23,0.85);color:#f8fafc;font-size:10px;font-weight:700;padding:2px 7px;border-radius:6px;border:1px solid rgba(255,255,255,0.2);">📷 Wide Context · Tap to Zoom</span>`;
+      wp.innerHTML = `<img src="${esc(wSrc)}" alt="${f.name} Wide Wall View" style="width:100%;max-height:135px;object-fit:cover;display:block;" /><span style="position:absolute;bottom:6px;right:6px;background:rgba(2,6,23,0.85);color:#f8fafc;font-size:10px;font-weight:700;padding:2px 7px;border-radius:6px;border:1px solid rgba(255,255,255,0.2);">📷 Wide Context · Tap to Zoom</span>`;
       wp.onclick = () => openWideLightbox(wSrc, f.name);
       const acts = document.getElementById('fc-actions');
       const tbs = TOOLBOX_EXPLORER.filter(tb => tb.fix === f.id);
@@ -2776,7 +2776,7 @@
           <div class="dx-grid">
             ${list.map(b => `
               <button class="g-card ${b.id === bay.id ? 'selected' : ''}" data-bay="${b.id}">
-                <img class="g-thumb" loading="lazy" src="${safeUrl(getLivePhoto('wall:'+b.id, b.img))}" alt="${esc(b.label)}" />
+                <img class="g-thumb" loading="lazy" src="${esc(safeUrl(getLivePhoto('wall:'+b.id, b.img)))}" alt="${esc(b.label)}" />
                 <div class="g-info">
                   <div class="g-title">${b.label}</div>
                   <div class="g-desc">${(b.items || []).slice(0,2).join(' · ')}</div>
@@ -2836,7 +2836,7 @@
         </div>
 
         <div id="wl-photo-stage" class="photo-stage">
-          <img src="${safeUrl(getLivePhoto('wall:'+bay.id, bay.img))}" alt="${esc(bay.label)}" />${hasLivePhoto('wall:'+bay.id) ? '<span class="live-badge">✨ LIVE UPDATED · PENDING AI REVIEW</span>' : ''}
+          <img src="${esc(safeUrl(getLivePhoto('wall:'+bay.id, bay.img)))}" alt="${esc(bay.label)}" />${hasLivePhoto('wall:'+bay.id) ? '<span class="live-badge">✨ LIVE UPDATED · PENDING AI REVIEW</span>' : ''}
           <span class="zoom-hint">🔍 Tap for 3.5× Macro Zoom &amp; Wide Compare</span>
         </div>
 
@@ -3161,7 +3161,7 @@
       let sha = undefined;
       if (existingFile && existingFile.content) {
         sha = existingFile.sha;
-        try { list = JSON.parse(atob(existingFile.content.replace(/\n/g, ''))); } catch (_) { list = []; }
+        try { list = JSON.parse(decodeURIComponent(escape(atob(existingFile.content.replace(/\n/g, ''))))); } catch (_) { list = []; } // v26.1: UTF-8 safe, so notes don't garble on each rewrite
         if (!Array.isArray(list)) list = [];
       }
       const logEntry = {
@@ -3263,7 +3263,7 @@
         const thumb = safeUrl(r.localDataUrl || r.pendingImgPath || r.originalImg);
         return `
           <div class="queue-item">
-            <img src="${thumb}" alt="${esc(r.targetLabel)}" />
+            <img src="${esc(thumb)}" alt="${esc(r.targetLabel)}" />
             <div style="min-width:0;">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
                 <span style="font-size:12.5px;font-weight:700;color:#fff;">${esc(r.targetLabel)}</span>
