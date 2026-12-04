@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.DavisBasement" parent="Theme.AppCompat.NoActionBar">
+        <item name="colorPrimary">#F59E0B</item>
+        <item name="colorAccent">#F59E0B</item>
+        <item name="android:windowBackground">#0A0F1D</item>
+        <item name="android:statusBarColor">#0A0F1D</item>
+        <item name="android:navigationBarColor">#0A0F1D</item>
+    </style>
+</resources>

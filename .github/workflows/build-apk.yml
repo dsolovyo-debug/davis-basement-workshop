@@ -1,0 +1,72 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'android/**'
+      - '.github/workflows/build-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      # No Gradle wrapper is committed, so pin the Gradle version here (AGP 8.7 needs Gradle 8.9+).
+      - name: Set up Gradle 8.10.2
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      - name: Restore permanent signing key (if the secrets are set)
+        if: env.KS_B64 != ''
+        run: |
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/davisbasement.jks"
+          echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/davisbasement.jks" >> "$GITHUB_ENV"
+
+      - name: Build Debug APK
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          gradle assembleDebug --no-daemon \
+            -PciVersionCode=$GITHUB_RUN_NUMBER \
+            -PciVersionName=1.0.$GITHUB_RUN_NUMBER
+          if [ -z "$ANDROID_KEYSTORE_FILE" ]; then
+            echo "::warning::Signed with a throwaway debug key. Add the 4 ANDROID_KEYSTORE_* / ANDROID_KEY_* secrets or the next build won't install over this one."
+          fi
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: davis-basement-app-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+
+      # The app reads "(build N)" from the release name to decide whether an update is available.
+      - name: Publish rolling latest GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Davis Basement Android App (build ${{ github.run_number }})
+          body: |
+            Companion Android app for Davis Basement Workshop (build ${{ github.run_number }}, version 1.0.${{ github.run_number }}).
+            It loads the live GitHub Pages site and adds the phone camera for Replace Photo, plus an in-app updater.
+            Download app-debug.apk on the phone to install or update.
+          files: android/app/build/outputs/apk/debug/app-debug.apk
+          make_latest: true
