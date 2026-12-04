@@ -5,13 +5,13 @@ plugins {
 
 android {
     namespace = "com.davisbasement.workshop"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.davisbasement.workshop"
         // 29 = Android 10: the in-app updater uses MediaStore.Downloads, which doesn't exist below 10.
         minSdk = 29
-        targetSdk = 35
+        targetSdk = 36  // Google Play: new apps must target Android 16 (API 36) since 2026-08-31
         // CI passes -PciVersionCode / -PciVersionName (from the GitHub run number) so every build
         // installs as an update and the in-app updater can tell old from new (Claude 2026-12-04).
         versionCode = (project.findProperty("ciVersionCode") as String?)?.toIntOrNull() ?: 1
@@ -42,6 +42,10 @@ android {
             if (hasPermanentKey) signingConfig = signingConfigs.getByName("permanent")
             isMinifyEnabled = false
         }
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     compileOptions {

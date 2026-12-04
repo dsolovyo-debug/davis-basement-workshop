@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build Android APK & Play Store AAB
 
 on:
   push:
@@ -16,6 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       KS_B64: ${{ secrets.KEYSTORE_BASE64 || secrets.ANDROID_KEYSTORE_B64 }}
+      PLAY_SA_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON || secrets.GDRIVE_SERVICE_ACCOUNT_JSON }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -38,7 +39,7 @@ jobs:
           echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/davisbasement.jks"
           echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/davisbasement.jks" >> "$GITHUB_ENV"
 
-      - name: Build Debug APK
+      - name: Build Debug APK & Signed Play Store AAB
         working-directory: android
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -48,17 +49,42 @@ jobs:
           gradle assembleDebug --no-daemon \
             -PciVersionCode=$GITHUB_RUN_NUMBER \
             -PciVersionName=1.0.$GITHUB_RUN_NUMBER
-          if [ -z "$ANDROID_KEYSTORE_FILE" ]; then
-            echo "::warning::Signed with a throwaway debug key. Add the KEYSTORE_BASE64 / KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD secrets or the next build won't install over this one."
+          if [ -n "$ANDROID_KEYSTORE_FILE" ]; then
+            echo "Signed with permanent key — building signed Play Store .aab bundle..."
+            gradle bundleRelease --no-daemon \
+              -PciVersionCode=$GITHUB_RUN_NUMBER \
+              -PciVersionName=1.0.$GITHUB_RUN_NUMBER
+          else
+            echo "::warning::Signed with a throwaway debug key. Add the KEYSTORE_BASE64 / KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD secrets or Play Store .aab will be skipped."
           fi
 
-      - name: Upload APK artifact
+      - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: davis-basement-app-debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
 
-      # The app reads "(build N)" from the release name to decide whether an update is available.
+      - name: Upload Play Store AAB artifact
+        if: env.KS_B64 != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: davis-basement-play-aab
+          path: android/app/build/outputs/bundle/release/app-release.aab
+
+      # Automatically uploads to Google Play Internal Testing once the app is created once in Play Console.
+      # continue-on-error keeps CI green before that first manual .aab upload in Play Console.
+      - name: Publish to Google Play (Internal Testing)
+        if: env.KS_B64 != '' && env.PLAY_SA_JSON != ''
+        continue-on-error: true
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ env.PLAY_SA_JSON }}
+          packageName: com.davisbasement.workshop
+          releaseFiles: android/app/build/outputs/bundle/release/app-release.aab
+          track: internal
+          status: completed
+
+      # The debug app reads "(build N)" from the release name to decide whether an update is available.
       - name: Publish rolling latest GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -66,7 +92,7 @@ jobs:
           name: Davis Basement Android App (build ${{ github.run_number }})
           body: |
             Companion Android app for Davis Basement Workshop (build ${{ github.run_number }}, version 1.0.${{ github.run_number }}).
-            It loads the live GitHub Pages site and adds the phone camera for Replace Photo, plus an in-app updater.
-            Download app-debug.apk on the phone to install or update.
+            It loads the live GitHub Pages site and adds the phone camera for Replace Photo.
+            Download app-debug.apk for direct sideloading, or install via Google Play Internal Testing.
           files: android/app/build/outputs/apk/debug/app-debug.apk
           make_latest: true

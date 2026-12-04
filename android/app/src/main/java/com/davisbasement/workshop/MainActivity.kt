@@ -18,6 +18,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
@@ -25,6 +26,8 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -125,7 +128,20 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        setContentView(webView)
+        // Android 16 (API 36) always draws apps edge-to-edge, so pad the page clear of the
+        // status bar, navigation bar, camera cutout and keyboard (same approach as OBD2 Pro Link).
+        val root = FrameLayout(this).apply {
+            setBackgroundColor(0xFF0A0F1D.toInt())
+            addView(webView, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
+        setContentView(root)
         webView.loadUrl(LIVE_WEB_URL)
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -134,7 +150,8 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
-        checkForAppUpdate()
+        // Play Store release builds update through Google Play; debug sideload builds use GitHub Releases.
+        if (BuildConfig.DEBUG) checkForAppUpdate()
     }
 
     private fun launchCameraOrGalleryChooser(includeCamera: Boolean) {
