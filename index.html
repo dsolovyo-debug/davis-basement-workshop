@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Davis Basement — Workshop &amp; Drawer Explorer (v25.2)</title>
+  <title>Davis Basement — Workshop &amp; Drawer Explorer (v26.0)</title>
   <link rel="manifest" href="./manifest.json" />
   <meta name="theme-color" content="#0a0f1d" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -347,8 +347,177 @@
     .lb-btn:hover { border-color: #38bdf8; }
     .lb-btn.active { background: #059669; border-color: #34d399; }
 
+  
+    /* v26.0 Live Photo Replace & AI Evaluation Log */
+    .live-badge {
+      position: absolute; top: 10px; left: 10px; background: rgba(16,185,129,0.92); color: #022c22;
+      font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 6px; letter-spacing: 0.03em;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+    }
+    .btn-cam {
+      flex: 1; padding: 10px 14px; border-radius: 10px; border: 1px solid rgba(245,158,11,0.55);
+      background: linear-gradient(135deg, rgba(245,158,11,0.22), rgba(234,88,12,0.22)); color: #fde68a;
+      font-size: 12.5px; font-weight: 700; cursor: pointer; text-align: center; transition: all 0.15s;
+    }
+    .btn-cam:hover { background: #d97706; color: #fff; border-color: #fbbf24; }
+    .updates-pill {
+      border: 1px solid rgba(245,158,11,0.5); background: rgba(245,158,11,0.14); color: #fde68a;
+      font-size: 11.5px; font-weight: 700; padding: 6px 11px; border-radius: 99px; cursor: pointer;
+      display: flex; align-items: center; gap: 5px; white-space: nowrap; transition: all 0.15s;
+    }
+    .updates-pill:hover { background: rgba(245,158,11,0.28); color: #fff; }
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 90; background: rgba(2,6,23,0.88); backdrop-filter: blur(8px);
+      display: none; align-items: center; justify-content: center; padding: 14px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      width: 100%; max-width: 620px; max-height: 92vh; overflow-y: auto;
+      background: #111827; border: 1px solid #334155; border-radius: 16px; padding: 18px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.65); display: flex; flex-direction: column; gap: 12px;
+    }
+    .compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .compare-box {
+      background: #0a0f1d; border: 1px solid #1f2b42; border-radius: 10px; padding: 8px;
+      display: flex; flex-direction: column; gap: 6px; align-items: center;
+    }
+    .compare-box img { width: 100%; height: 170px; object-fit: contain; border-radius: 6px; background: #020617; }
+    .compare-lbl { font-size: 10.5px; font-weight: 700; text-transform: uppercase; color: #94a3b8; }
+    .field-input {
+      width: 100%; background: #0a0f1d; border: 1px solid #334155; color: #f8fafc;
+      border-radius: 10px; padding: 9px 12px; font-size: 13px; outline: none;
+    }
+    .field-input:focus { border-color: #10b981; }
+    .queue-item {
+      background: #0a0f1d; border: 1px solid #1f2b42; border-radius: 12px; padding: 10px;
+      display: grid; grid-template-columns: 76px 1fr; gap: 10px; align-items: start;
+    }
+    .queue-item img { width: 76px; height: 76px; object-fit: cover; border-radius: 8px; background: #020617; border: 1px solid #334155; }
+    .st-pill { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 99px; display: inline-block; }
+    .st-synced { background: rgba(16,185,129,0.2); color: #6ee7b7; }
+    .st-local { background: rgba(245,158,11,0.2); color: #fcd34d; }
+    .st-eval { background: rgba(56,189,248,0.2); color: #7dd3fc; }
+    @media (max-width: 600px) {
+      .compare-grid { grid-template-columns: 1fr; }
+    }
+
   </style>
+
+  <!-- v26.0 Live Photo Replacement Modal -->
+  <div id="photo-replace-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-card scroll">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+        <div>
+          <div id="pr-kicker" style="font-size:10.5px;font-weight:700;color:#fbbf24;text-transform:uppercase;letter-spacing:.05em;">LIVE PHOTO REPLACEMENT</div>
+          <div id="pr-title" style="font-size:16px;font-weight:700;color:#fff;margin-top:2px;"></div>
+        </div>
+        <button id="pr-close" class="icon-btn" style="width:30px;height:30px;font-size:13px;">✕</button>
+      </div>
+
+      <div class="compare-grid">
+        <div class="compare-box">
+          <div class="compare-lbl">Current Photo</div>
+          <img id="pr-old-img" src="" alt="Current" />
+        </div>
+        <div class="compare-box">
+          <div class="compare-lbl" style="color:#34d399;">New Live Photo</div>
+          <img id="pr-new-img" src="" alt="New Preview" style="display:none;" />
+          <div id="pr-empty-new" style="height:170px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#94a3b8;font-size:12px;text-align:center;padding:8px;">
+            <span style="font-size:28px;">📸</span>
+            <span>Tap below to snap a live photo or pick from gallery</span>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <label class="btn-cam" style="cursor:pointer;">
+          📷 Take Live Photo
+          <input id="pr-camera-input" type="file" accept="image/*" capture="environment" style="display:none;" />
+        </label>
+        <label class="btn-secondary" style="cursor:pointer;">
+          🖼️ Choose From Gallery
+          <input id="pr-gallery-input" type="file" accept="image/*" style="display:none;" />
+        </label>
+      </div>
+
+      <div>
+        <label for="pr-note" style="display:block;font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:5px;text-transform:uppercase;">Notes for Gemini / Claude (Optional)</label>
+        <input id="pr-note" class="field-input" type="text" placeholder="e.g., Reorganized drawer, added new Milwaukee impact, moved SharkBite bin..." />
+      </div>
+
+      <div id="pr-status" style="font-size:12px;color:#94a3b8;min-height:18px;"></div>
+
+      <div class="action-row">
+        <button id="pr-save-btn" class="btn-primary" disabled style="opacity:0.5;">✅ Replace Photo &amp; Log for AI Review</button>
+        <button id="pr-revert-btn" class="mini-btn" style="display:none;color:#fda4af;border-color:rgba(244,63,94,0.45);">↩ Revert to Original</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- v26.0 Pending AI Review Queue & GitHub Sync Settings Modal -->
+  <div id="updates-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-card scroll" style="max-width:680px;">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+        <div>
+          <div style="font-size:10.5px;font-weight:700;color:#34d399;text-transform:uppercase;letter-spacing:.05em;">PHOTO REPLACEMENTS &amp; AI EVALUATION LOG</div>
+          <div style="font-size:16px;font-weight:700;color:#fff;margin-top:2px;">Live Updates Synced Between App &amp; Web</div>
+        </div>
+        <button id="um-close" class="icon-btn" style="width:30px;height:30px;font-size:13px;">✕</button>
+      </div>
+
+      <div style="background:#0a0f1d;border:1px solid #1f2b42;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span style="font-size:12px;font-weight:700;color:#e2e8f0;">☁️ GitHub Direct Sync (dsolovyo-debug/davis-basement-workshop)</span>
+          <span id="gh-conn-badge" class="st-pill st-local">Not Connected</span>
+        </div>
+        <div style="font-size:11px;color:#94a3b8;line-height:1.4;">
+          Paste a Fine-Grained GitHub PAT (Contents: Read &amp; Write on <code>davis-basement-workshop</code>). Stored only on this device so new photos upload straight to <code>images/pending/</code> and log to <code>pending_photo_updates.json</code> for Gemini &amp; Claude to evaluate.
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <input id="gh-token-input" class="field-input" type="password" placeholder="github_pat_..." style="flex:1;min-width:180px;" />
+          <button id="gh-save-token" class="pill-btn">Save &amp; Test</button>
+          <button id="gh-clear-token" class="mini-btn" style="color:#fda4af;">Clear</button>
+        </div>
+        <div id="gh-test-msg" style="font-size:11.5px;color:#94a3b8;"></div>
+      </div>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button id="um-sync-all" class="btn-primary">☁️ Sync Pending to GitHub Now</button>
+        <button id="um-export-json" class="btn-secondary">📦 Export AI Review Bundle (.json)</button>
+      </div>
+
+      <div id="um-queue-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+    </div>
+  </div>
+
   <script>
+
+    // =========================================================================
+    // 0. SECURITY HELPERS (XSS ESCAPING) + LIVE PHOTO OVERRIDE CACHE (v26.0)
+    // =========================================================================
+    function esc(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+    function safeUrl(url) {
+      const s = String(url || '').trim();
+      if (/^(https?:\/\/|\.\/|\/|data:image\/(jpeg|png|webp);base64,)/i.test(s)) return s;
+      return '#';
+    }
+    const LIVE_PHOTO_MAP = {};
+    function getLivePhoto(targetKey, fallbackImg) {
+      const rec = LIVE_PHOTO_MAP[targetKey];
+      if (!rec) return fallbackImg;
+      return rec.localDataUrl || rec.pendingImgPath || fallbackImg;
+    }
+    function hasLivePhoto(targetKey) {
+      return Boolean(LIVE_PHOTO_MAP[targetKey]);
+    }
+
     // Auto-clear any stale v22 offline Service Worker cache so v25+ updates always appear immediately
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(r => r.unregister())).catch(() => {});
@@ -365,7 +534,7 @@
       <div class="brand">
         <div class="brand-logo">DB</div>
         <div>
-          <div class="brand-title">Davis Basement Workshop <span style="font-size:10.5px;color:#34d399;font-weight:700;margin-left:4px;">v25.2</span></div>
+          <div class="brand-title">Davis Basement Workshop <span style="font-size:10.5px;color:#34d399;font-weight:700;margin-left:4px;">v26.0</span></div>
           <div class="brand-sub">166 Tools · 34 Wall Bays + 73 Drawers · Deep-Zoom PBR 3D</div>
         </div>
       </div>
@@ -377,6 +546,7 @@
         <button class="nav-btn" data-view="search">🔍 Find Tool <span class="nav-badge">166</span></button>
         <button class="nav-btn" data-view="safety">🛡️ Safety &amp; Pass 2</button>
       </nav>
+      <button id="btn-updates-queue" class="updates-pill" title="Live Photo Replacements &amp; AI Review Queue">📷 <span id="updates-count">0</span></button>
     </header>
 
     <main class="main">
@@ -886,7 +1056,7 @@
           <div class="dx-grid">
             ${list.map(d => `
               <button class="g-card ${d.id === drw.id ? 'selected' : ''}" data-drw="${d.id}">
-                <img class="g-thumb" loading="lazy" src="${d.img}" alt="${d.label}" />
+                <img class="g-thumb" loading="lazy" src="${safeUrl(getLivePhoto('drawer:'+d.id, d.img))}" alt="${esc(d.label)}" />
                 <div class="g-info">
                   <div class="g-title">${d.label}</div>
                   <div class="g-desc">${d.items.slice(0,2).join(' · ')}</div>
@@ -969,7 +1139,7 @@
         </div>
 
         <div id="photo-stage" class="photo-stage">
-          <img src="${drw.img}" alt="${drw.label}" />
+          <img src="${safeUrl(getLivePhoto('drawer:'+drw.id, drw.img))}" alt="${esc(drw.label)}" />${hasLivePhoto('drawer:'+drw.id) ? '<span class="live-badge">✨ LIVE UPDATED · PENDING AI REVIEW</span>' : ''}
           <span class="zoom-hint">🔍 Tap to Zoom</span>
         </div>
 
@@ -981,7 +1151,8 @@
         </div>
 
         <div class="action-row">
-          <button id="dx-show-3d" class="btn-primary">📍 Show Toolbox in 3D</button>
+          <button id="dx-replace-photo" class="btn-cam">📷 Replace Photo</button>
+          <button id="dx-show-3d" class="btn-primary">📍 Show in 3D</button>
           <a href="${drw.clipUrl}" target="_blank" rel="noopener" class="btn-secondary">▶ 1080p ${drw.clip} ↗</a>
         </div>`;
 
@@ -994,9 +1165,16 @@
         renderDrawers();
       };
       document.getElementById('photo-stage').onclick = () => {
-        document.getElementById('lb-img').src = drw.img;
+        document.getElementById('lb-img').src = safeUrl(getLivePhoto('drawer:'+drw.id, drw.img));
         document.getElementById('lb-cap').textContent = tb.name + ' — ' + drw.label + ' (' + drw.clip + ') · Tap anywhere to close';
         document.getElementById('lightbox').classList.add('open');
+      };
+      document.getElementById('dx-replace-photo').onclick = () => {
+        openPhotoReplaceModal({
+          targetKey: 'drawer:' + drw.id, targetType: 'drawer', targetId: drw.id,
+          fixtureId: tb.fix, zone: tb.zone, targetLabel: tb.name + ' — ' + drw.label,
+          originalImg: drw.img
+        });
       };
       document.getElementById('dx-show-3d').onclick = () => {
         switchView('map3d');
@@ -2375,20 +2553,28 @@
         wp.style.cssText = 'margin-top:8px;position:relative;border-radius:10px;overflow:hidden;border:1px solid #334155;cursor:zoom-in;background:#020617;';
         document.getElementById('fc-desc').insertAdjacentElement('afterend', wp);
       }
-      const wSrc = getWidePhotoForFixture(f.id, f.zone);
+      const rawWSrc = getWidePhotoForFixture(f.id, f.zone);
+      const wSrc = safeUrl(getLivePhoto('fixture:' + f.id, rawWSrc));
       wp.innerHTML = `<img src="${wSrc}" alt="${f.name} Wide Wall View" style="width:100%;max-height:135px;object-fit:cover;display:block;" /><span style="position:absolute;bottom:6px;right:6px;background:rgba(2,6,23,0.85);color:#f8fafc;font-size:10px;font-weight:700;padding:2px 7px;border-radius:6px;border:1px solid rgba(255,255,255,0.2);">📷 Wide Context · Tap to Zoom</span>`;
       wp.onclick = () => openWideLightbox(wSrc, f.name);
       const acts = document.getElementById('fc-actions');
       const tbs = TOOLBOX_EXPLORER.filter(tb => tb.fix === f.id);
       acts.innerHTML = tbs.map(tb =>
         `<button class="btn-primary" data-jump-tb="${tb.id}">🗄️ Open ${tb.name.split(' ').slice(0,3).join(' ')} Drawers (${tb.drawers.length} Photos)</button>`
-      ).join('') + `<button class="btn-secondary" id="fc-see-tools">🔍 View Tools Here</button>`;
+      ).join('') + `<button class="btn-cam" id="fc-replace-photo">📷 Replace Area Photo</button><button class="btn-secondary" id="fc-see-tools">🔍 View Tools Here</button>`;
       acts.querySelectorAll('[data-jump-tb]').forEach(b => b.addEventListener('click', () => {
         dxTbId = b.getAttribute('data-jump-tb');
         dxDrwId = TOOLBOX_EXPLORER.find(t => t.id === dxTbId).drawers[0].id;
         switchView('drawers');
         renderDrawers();
       }));
+      document.getElementById('fc-replace-photo').onclick = () => {
+        openPhotoReplaceModal({
+          targetKey: 'fixture:' + f.id, targetType: 'fixture_3d', targetId: f.id,
+          fixtureId: f.id, zone: f.zone, targetLabel: f.name + ' (3D Area)',
+          originalImg: rawWSrc
+        });
+      };
       document.getElementById('fc-see-tools').onclick = () => {
         toolZone = f.zone;
         toolQuery = '';
@@ -2590,7 +2776,7 @@
           <div class="dx-grid">
             ${list.map(b => `
               <button class="g-card ${b.id === bay.id ? 'selected' : ''}" data-bay="${b.id}">
-                <img class="g-thumb" loading="lazy" src="${b.img}" alt="${b.label}" />
+                <img class="g-thumb" loading="lazy" src="${safeUrl(getLivePhoto('wall:'+b.id, b.img))}" alt="${esc(b.label)}" />
                 <div class="g-info">
                   <div class="g-title">${b.label}</div>
                   <div class="g-desc">${(b.items || []).slice(0,2).join(' · ')}</div>
@@ -2650,7 +2836,7 @@
         </div>
 
         <div id="wl-photo-stage" class="photo-stage">
-          <img src="${bay.img}" alt="${bay.label}" />
+          <img src="${safeUrl(getLivePhoto('wall:'+bay.id, bay.img))}" alt="${esc(bay.label)}" />${hasLivePhoto('wall:'+bay.id) ? '<span class="live-badge">✨ LIVE UPDATED · PENDING AI REVIEW</span>' : ''}
           <span class="zoom-hint">🔍 Tap for 3.5× Macro Zoom &amp; Wide Compare</span>
         </div>
 
@@ -2662,6 +2848,7 @@
         </div>
 
         <div class="action-row">
+          <button id="wl-replace-photo" class="btn-cam">📷 Replace Photo</button>
           <button id="wl-show-3d" class="btn-primary">📍 Show Wall in 3D</button>
           <button id="wl-compare-wide" class="btn-secondary">↔ Wide vs Close-Up Zoom</button>
         </div>`;
@@ -2677,6 +2864,13 @@
       const launchCompare = () => openSmartLightbox(bay.img, w.name + ' — ' + bay.label + ' (HD Close-Up)', wideImg, w.name + ' — Wide Wall Context');
       document.getElementById('wl-photo-stage').onclick = launchCompare;
       document.getElementById('wl-compare-wide').onclick = launchCompare;
+      document.getElementById('wl-replace-photo').onclick = () => {
+        openPhotoReplaceModal({
+          targetKey: 'wall:' + bay.id, targetType: 'wall_bay', targetId: bay.id,
+          fixtureId: bay.fix || w.id, zone: w.zone, targetLabel: w.name + ' — ' + bay.label,
+          originalImg: bay.img
+        });
+      };
       document.getElementById('wl-show-3d').onclick = () => {
         switchView('map3d');
         const matchFix = Object.keys(FIXTURE_EXACT_PHOTO).find(k => FIXTURE_EXACT_PHOTO[k].bayId === bay.id) || FIXTURES.find(f => f.zone === w.zone)?.id;
@@ -2748,6 +2942,407 @@
 
     renderWalls();
     renderDrawers();
+
+  
+    // =========================================================================
+    // 8. v26.0 LIVE PHOTO CAPTURE, INDEXEDDB CACHE & GITHUB AI REVIEW LOG ENGINE
+    // =========================================================================
+    const GH_OWNER = 'dsolovyo-debug';
+    const GH_REPO = 'davis-basement-workshop';
+    const GH_BRANCH = 'main';
+    const GH_LOG_PATH = 'pending_photo_updates.json';
+    const GH_TOKEN_KEY = 'davis_basement_gh_pat_v1';
+    const IDB_NAME = 'davis_basement_live_db';
+    const IDB_STORE = 'photo_updates';
+
+    let prContext = null;
+    let prCapturedDataUrl = null;
+
+    function openLiveDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(IDB_STORE)) {
+            db.createObjectStore(IDB_STORE, { keyPath: 'targetKey' });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function idbGetAll() {
+      const db = await openLiveDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, 'readonly');
+        const req = tx.objectStore(IDB_STORE).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function idbPut(record) {
+      const db = await openLiveDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).put(record);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function idbDelete(targetKey) {
+      const db = await openLiveDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).delete(targetKey);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    function updateCounterBadge() {
+      const cnt = Object.keys(LIVE_PHOTO_MAP).length;
+      const el = document.getElementById('updates-count');
+      if (el) el.textContent = cnt ? (cnt + ' Pending') : 'Updates';
+    }
+
+    function refreshAllViews() {
+      updateCounterBadge();
+      renderDrawers();
+      if (typeof renderWalls === 'function') renderWalls();
+      if (selectedFixtureId) selectFixture(selectedFixtureId, false);
+    }
+
+    async function hydrateLivePhotos() {
+      // 1. Load local IndexedDB replacements first (instant offline)
+      try {
+        const localRecs = await idbGetAll();
+        localRecs.forEach(r => { if (r && r.targetKey) LIVE_PHOTO_MAP[r.targetKey] = r; });
+      } catch (e) { console.warn('IDB read skipped:', e); }
+
+      // 2. Also pull shared pending_photo_updates.json from GitHub Pages / repo so Web & App stay 100% synced!
+      try {
+        const resp = await fetch('./' + GH_LOG_PATH + '?t=' + Date.now(), { cache: 'no-store' });
+        if (resp.ok) {
+          const remoteList = await resp.json();
+          if (Array.isArray(remoteList)) {
+            remoteList.forEach(r => {
+              if (r && r.targetKey && r.status !== 'evaluated' && !LIVE_PHOTO_MAP[r.targetKey]) {
+                LIVE_PHOTO_MAP[r.targetKey] = r;
+              }
+            });
+          }
+        }
+      } catch (_) {}
+      refreshAllViews();
+    }
+
+    function compressPhotoFile(file, maxDim = 1600, quality = 0.84) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Could not read photo file'));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('Invalid image file'));
+          img.onload = () => {
+            let w = img.naturalWidth, h = img.naturalHeight;
+            if (w > maxDim || h > maxDim) {
+              const scale = maxDim / Math.max(w, h);
+              w = Math.round(w * scale);
+              h = Math.round(h * scale);
+            }
+            const c = document.createElement('canvas');
+            c.width = w; c.height = h;
+            const ctx = c.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(c.toDataURL('image/jpeg', quality));
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function openPhotoReplaceModal(ctx) {
+      prContext = ctx;
+      prCapturedDataUrl = null;
+      document.getElementById('pr-kicker').textContent = (ctx.zone || 'SHOP') + ' · ' + ctx.targetType.toUpperCase() + ' PHOTO REPLACEMENT';
+      document.getElementById('pr-title').textContent = ctx.targetLabel;
+      document.getElementById('pr-old-img').src = safeUrl(getLivePhoto(ctx.targetKey, ctx.originalImg));
+      document.getElementById('pr-new-img').style.display = 'none';
+      document.getElementById('pr-new-img').src = '';
+      document.getElementById('pr-empty-new').style.display = 'flex';
+      const existing = LIVE_PHOTO_MAP[ctx.targetKey];
+      document.getElementById('pr-note').value = existing && existing.userNote ? existing.userNote : '';
+      document.getElementById('pr-status').textContent = '';
+      const saveBtn = document.getElementById('pr-save-btn');
+      saveBtn.disabled = true; saveBtn.style.opacity = '0.5';
+      const revBtn = document.getElementById('pr-revert-btn');
+      revBtn.style.display = existing ? 'inline-block' : 'none';
+      document.getElementById('pr-camera-input').value = '';
+      document.getElementById('pr-gallery-input').value = '';
+      document.getElementById('photo-replace-modal').classList.add('open');
+    }
+
+    async function handleFileSelected(ev) {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      const st = document.getElementById('pr-status');
+      st.style.color = '#7dd3fc';
+      st.textContent = 'Processing & optimizing photo...';
+      try {
+        prCapturedDataUrl = await compressPhotoFile(file, 1600, 0.84);
+        const newImg = document.getElementById('pr-new-img');
+        newImg.src = prCapturedDataUrl;
+        newImg.style.display = 'block';
+        document.getElementById('pr-empty-new').style.display = 'none';
+        const kb = Math.round((prCapturedDataUrl.length * 0.75) / 1024);
+        st.style.color = '#34d399';
+        st.textContent = 'Ready (' + kb + ' KB JPEG). Add an optional note and tap Replace Photo.';
+        const saveBtn = document.getElementById('pr-save-btn');
+        saveBtn.disabled = false; saveBtn.style.opacity = '1';
+      } catch (err) {
+        st.style.color = '#fda4af';
+        st.textContent = 'Error: ' + err.message;
+      }
+    }
+
+    document.getElementById('pr-camera-input').addEventListener('change', handleFileSelected);
+    document.getElementById('pr-gallery-input').addEventListener('change', handleFileSelected);
+    document.getElementById('pr-close').addEventListener('click', () => document.getElementById('photo-replace-modal').classList.remove('open'));
+    document.getElementById('photo-replace-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'photo-replace-modal') e.target.classList.remove('open');
+    });
+
+    document.getElementById('pr-revert-btn').addEventListener('click', async () => {
+      if (!prContext) return;
+      delete LIVE_PHOTO_MAP[prContext.targetKey];
+      try { await idbDelete(prContext.targetKey); } catch (_) {}
+      refreshAllViews();
+      document.getElementById('photo-replace-modal').classList.remove('open');
+    });
+
+    // GitHub Contents API helpers
+    function getGhToken() { return (localStorage.getItem(GH_TOKEN_KEY) || '').trim(); }
+    async function ghApi(path, method = 'GET', body = null) {
+      const tok = getGhToken();
+      if (!tok) throw new Error('No GitHub token saved');
+      const headers = { 'Authorization': 'Bearer ' + tok, 'Accept': 'application/vnd.github+json' };
+      if (body) headers['Content-Type'] = 'application/json';
+      const resp = await fetch('https://api.github.com/repos/' + GH_OWNER + '/' + GH_REPO + '/contents/' + path, {
+        method, headers, body: body ? JSON.stringify(body) : undefined
+      });
+      if (!resp.ok && !(method === 'GET' && resp.status === 404)) {
+        const txt = await resp.text();
+        throw new Error('GitHub ' + resp.status + ': ' + txt.slice(0, 120));
+      }
+      return resp.status === 404 ? null : resp.json();
+    }
+
+    async function syncRecordToGitHub(rec) {
+      const safeSlug = rec.targetKey.replace(/[^a-zA-Z0-9_-]/g, '_');
+      const tsSlug = rec.timestamp.replace(/[^0-9]/g, '').slice(0, 14);
+      const imgPath = 'images/pending/' + safeSlug + '_' + tsSlug + '.jpg';
+      const b64 = (rec.localDataUrl || '').split(',')[1];
+      if (!b64) throw new Error('Missing image data');
+
+      // 1. Upload JPEG to images/pending/
+      await ghApi(imgPath, 'PUT', {
+        message: 'Live photo update: ' + rec.targetLabel,
+        content: b64,
+        branch: GH_BRANCH
+      });
+
+      // 2. Read & append to pending_photo_updates.json
+      const existingFile = await ghApi(GH_LOG_PATH, 'GET');
+      let list = [];
+      let sha = undefined;
+      if (existingFile && existingFile.content) {
+        sha = existingFile.sha;
+        try { list = JSON.parse(atob(existingFile.content.replace(/\n/g, ''))); } catch (_) { list = []; }
+        if (!Array.isArray(list)) list = [];
+      }
+      const logEntry = {
+        id: rec.id,
+        timestamp: rec.timestamp,
+        zone: rec.zone,
+        fixtureId: rec.fixtureId,
+        targetKey: rec.targetKey,
+        targetType: rec.targetType,
+        targetId: rec.targetId,
+        targetLabel: rec.targetLabel,
+        originalImg: rec.originalImg,
+        pendingImgPath: './' + imgPath,
+        userNote: rec.userNote,
+        capturedBy: rec.capturedBy,
+        status: 'pending_ai_review'
+      };
+      list = list.filter(x => x.targetKey !== rec.targetKey);
+      list.unshift(logEntry);
+      const jsonB64 = btoa(unescape(encodeURIComponent(JSON.stringify(list, null, 2))));
+      await ghApi(GH_LOG_PATH, 'PUT', {
+        message: 'Log photo replacement for AI review: ' + rec.targetLabel,
+        content: jsonB64,
+        sha,
+        branch: GH_BRANCH
+      });
+      rec.pendingImgPath = './' + imgPath;
+      rec.status = 'pending_ai_review';
+      await idbPut(rec);
+      return rec;
+    }
+
+    document.getElementById('pr-save-btn').addEventListener('click', async () => {
+      if (!prContext || !prCapturedDataUrl) return;
+      const st = document.getElementById('pr-status');
+      const saveBtn = document.getElementById('pr-save-btn');
+      saveBtn.disabled = true;
+      const rec = {
+        id: 'UPD-' + Date.now(),
+        timestamp: new Date().toISOString(),
+        zone: prContext.zone,
+        fixtureId: prContext.fixtureId,
+        targetKey: prContext.targetKey,
+        targetType: prContext.targetType,
+        targetId: prContext.targetId,
+        targetLabel: prContext.targetLabel,
+        originalImg: prContext.originalImg,
+        localDataUrl: prCapturedDataUrl,
+        pendingImgPath: '',
+        userNote: document.getElementById('pr-note').value.trim(),
+        capturedBy: window.DAVIS_NATIVE_APP ? 'Android App' : 'Web Browser',
+        status: 'queued_local'
+      };
+      LIVE_PHOTO_MAP[rec.targetKey] = rec;
+      try { await idbPut(rec); } catch (_) {}
+      refreshAllViews();
+
+      if (getGhToken()) {
+        st.style.color = '#7dd3fc';
+        st.textContent = 'Uploading to GitHub & logging for Gemini / Claude...';
+        try {
+          await syncRecordToGitHub(rec);
+          LIVE_PHOTO_MAP[rec.targetKey] = rec;
+          refreshAllViews();
+          st.style.color = '#34d399';
+          st.textContent = '✅ Replaced live & synced to GitHub for AI evaluation!';
+          setTimeout(() => document.getElementById('photo-replace-modal').classList.remove('open'), 900);
+          return;
+        } catch (err) {
+          st.style.color = '#fcd34d';
+          st.textContent = 'Saved locally (GitHub sync failed: ' + err.message + '). Retry anytime in Updates.';
+          saveBtn.disabled = false;
+          return;
+        }
+      } else {
+        st.style.color = '#34d399';
+        st.textContent = '✅ Replaced live on this device! Connect GitHub or Export Bundle in 📷 Updates to sync.';
+        setTimeout(() => document.getElementById('photo-replace-modal').classList.remove('open'), 1100);
+      }
+    });
+
+    // Pending Updates Queue Modal
+    function renderUpdatesModal() {
+      const tok = getGhToken();
+      const badge = document.getElementById('gh-conn-badge');
+      badge.textContent = tok ? 'Token Saved' : 'Not Connected';
+      badge.className = 'st-pill ' + (tok ? 'st-synced' : 'st-local');
+      document.getElementById('gh-token-input').value = tok ? '••••••••••••••••' : '';
+
+      const listEl = document.getElementById('um-queue-list');
+      const items = Object.values(LIVE_PHOTO_MAP).sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''));
+      if (!items.length) {
+        listEl.innerHTML = '<div style="font-size:12.5px;color:#94a3b8;text-align:center;padding:18px;background:#0a0f1d;border-radius:10px;border:1px dashed #334155;">No live photo replacements yet. Tap <strong>📷 Replace Photo</strong> on any Drawer, Wall Bay, or 3D Area to capture one!</div>';
+        return;
+      }
+      listEl.innerHTML = items.map(r => {
+        const stCls = r.status === 'pending_ai_review' ? 'st-synced' : r.status === 'evaluated' ? 'st-eval' : 'st-local';
+        const stLbl = r.status === 'pending_ai_review' ? '☁️ Synced · Pending AI Review' : r.status === 'evaluated' ? '✅ AI Evaluated' : '📱 Saved Locally (Not Synced)';
+        const thumb = safeUrl(r.localDataUrl || r.pendingImgPath || r.originalImg);
+        return `
+          <div class="queue-item">
+            <img src="${thumb}" alt="${esc(r.targetLabel)}" />
+            <div style="min-width:0;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                <span style="font-size:12.5px;font-weight:700;color:#fff;">${esc(r.targetLabel)}</span>
+                <span class="st-pill ${stCls}">${esc(stLbl)}</span>
+              </div>
+              <div style="font-size:11px;color:#94a3b8;margin-top:2px;">${esc(r.zone)} · ${esc(r.capturedBy || 'App')} · ${esc((r.timestamp || '').slice(0,16).replace('T',' '))}</div>
+              ${r.userNote ? `<div style="font-size:12px;color:#e2e8f0;margin-top:4px;background:#111827;padding:5px 8px;border-radius:6px;border:1px solid #1f2b42;">“${esc(r.userNote)}”</div>` : ''}
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    document.getElementById('btn-updates-queue').addEventListener('click', () => {
+      renderUpdatesModal();
+      document.getElementById('updates-modal').classList.add('open');
+    });
+    document.getElementById('um-close').addEventListener('click', () => document.getElementById('updates-modal').classList.remove('open'));
+    document.getElementById('updates-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'updates-modal') e.target.classList.remove('open');
+    });
+
+    document.getElementById('gh-save-token').addEventListener('click', async () => {
+      const inp = document.getElementById('gh-token-input').value.trim();
+      const msg = document.getElementById('gh-test-msg');
+      if (inp && !inp.startsWith('••')) localStorage.setItem(GH_TOKEN_KEY, inp);
+      if (!getGhToken()) { msg.style.color = '#fda4af'; msg.textContent = 'Paste a valid GitHub token first.'; return; }
+      msg.style.color = '#7dd3fc'; msg.textContent = 'Testing connection to ' + GH_OWNER + '/' + GH_REPO + '...';
+      try {
+        const r = await fetch('https://api.github.com/repos/' + GH_OWNER + '/' + GH_REPO, {
+          headers: { 'Authorization': 'Bearer ' + getGhToken(), 'Accept': 'application/vnd.github+json' }
+        });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        msg.style.color = '#34d399'; msg.textContent = '✅ Connected! Live photos will auto-sync to GitHub for Gemini & Claude.';
+        renderUpdatesModal();
+      } catch (err) {
+        msg.style.color = '#fda4af'; msg.textContent = 'Connection failed: ' + err.message;
+      }
+    });
+
+    document.getElementById('gh-clear-token').addEventListener('click', () => {
+      localStorage.removeItem(GH_TOKEN_KEY);
+      document.getElementById('gh-test-msg').textContent = 'Token cleared from this device.';
+      renderUpdatesModal();
+    });
+
+    document.getElementById('um-sync-all').addEventListener('click', async () => {
+      const msg = document.getElementById('gh-test-msg');
+      const pending = Object.values(LIVE_PHOTO_MAP).filter(r => r.status === 'queued_local' && r.localDataUrl);
+      if (!pending.length) { msg.style.color = '#34d399'; msg.textContent = 'All captured replacements are already synced!'; return; }
+      if (!getGhToken()) { msg.style.color = '#fcd34d'; msg.textContent = 'Add a GitHub token above first (or use Export AI Review Bundle).'; return; }
+      msg.style.color = '#7dd3fc';
+      let ok = 0;
+      for (const rec of pending) {
+        msg.textContent = 'Syncing ' + (ok + 1) + '/' + pending.length + ': ' + rec.targetLabel + '...';
+        try { await syncRecordToGitHub(rec); ok++; } catch (err) {
+          msg.style.color = '#fda4af'; msg.textContent = 'Sync stopped on ' + rec.targetLabel + ': ' + err.message;
+          renderUpdatesModal(); return;
+        }
+      }
+      msg.style.color = '#34d399';
+      msg.textContent = '✅ Synced ' + ok + ' photo replacement(s) to GitHub for Gemini & Claude!';
+      renderUpdatesModal();
+      refreshAllViews();
+    });
+
+    document.getElementById('um-export-json').addEventListener('click', () => {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        project: 'Davis Basement',
+        instruction: 'Upload to Google Drive -> Davis Basement / 03 Data for Gemini or Claude to evaluate and permanently integrate.',
+        updates: Object.values(LIVE_PHOTO_MAP)
+      };
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
+      a.download = 'Davis_Basement_Photo_Updates_' + new Date().toISOString().slice(0,10) + '.json';
+      a.click();
+    });
+
+    hydrateLivePhotos();
 
   </script>
 </body>
