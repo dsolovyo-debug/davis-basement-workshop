@@ -1,5 +1,11 @@
 name: Sync from Google Drive
 
+# Hub strategy (2026-12): Gemini drops builds in Drive "01 Code"; this workflow copies the
+# highest-version web page and Android app zip into the repo, runs the safety guards, and
+# only then commits to main (which publishes GitHub Pages). An Android change also starts
+# "Build Android APK", which publishes to Google Play internal testing.
+# A failed guard stops the job before the commit, so the live site and app stay as they were.
+
 on:
   workflow_dispatch:
 
@@ -7,12 +13,19 @@ permissions:
   contents: write
   actions: write
 
+concurrency:
+  group: sync-from-drive
+  cancel-in-progress: false
+
 jobs:
   sync:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Keep a copy of the live page (for the no-rollback check)
+        run: cp index.html "$RUNNER_TEMP/live_index.html"
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -23,9 +36,28 @@ jobs:
         run: pip install --quiet google-api-python-client google-auth
 
       - name: Sync staged files from Google Drive
+        id: sync
         env:
           GDRIVE_SERVICE_ACCOUNT_JSON: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON }}
         run: python3 .github/scripts/sync_from_drive.py
+
+      # Safety guard (Claude, 2026-12-05): same pattern as AI-supergroup's sync guard.
+      - name: Set up Node.js for the safety guard
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install headless Chromium for the safety guard
+        # installed outside the repo so node_modules is never committed
+        run: |
+          npm install --prefix "$RUNNER_TEMP/guard" --no-package-lock playwright@1.49.1
+          "$RUNNER_TEMP/guard/node_modules/.bin/playwright" install --with-deps chromium
+
+      - name: "Safety guard: web page (syntax, kept fixes, no rollback, images, desktop + phone render)"
+        run: NODE_PATH="$RUNNER_TEMP/guard/node_modules" node .github/scripts/davis_guard.js index.html "$RUNNER_TEMP/live_index.html"
+
+      - name: "Safety guard: Android app (Play rules, signing, backup rules, no secrets)"
+        run: python3 .github/scripts/android_guard.py
 
       - name: Commit and push changes
         id: git_push
@@ -37,7 +69,15 @@ jobs:
             echo "changed=false" >> "$GITHUB_OUTPUT"
             echo "Already up to date with Google Drive."
           else
-            git commit -m "Sync staged build from Google Drive"
+            git commit -m "Sync staged build from Google Drive (safety guards passed)" -m "$(git diff --cached --stat | tail -15)"
             git push
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
+
+      # Pushes made with the workflow token don't start other workflows, so start the
+      # Android build (and its Play internal-testing upload) explicitly.
+      - name: Build the Android app if it changed
+        if: steps.sync.outputs.android_changed == 'true' && steps.git_push.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run build-apk.yml --ref main

@@ -10,6 +10,7 @@ import os
 import pathlib
 import re
 import sys
+import zipfile
 from google.oauth2 import service_account
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaIoBaseDownload
@@ -19,6 +20,18 @@ CONFIG = {
   "folder_id": "1FjOs2PN_cEeYj9VN-avqVz4o86iCLaJF",
   "pattern": "^(\\d{4}-\\d{2}-\\d{2}_Davis_Basement_index_v[\\d.]+\\.html|index\\.html)$",
   "dest_path": "index.html"
+}
+
+# Android drops (Claude 2026-12-05): Gemini stages 'YYYY-MM-DD_Davis_Basement_Android_App_vX.Y.Z[_tag].zip'
+# in 01 Code. The highest version is unpacked into android/ only when it is newer than
+# android/DRIVE_VERSION. Only android/** and privacy-policy.html are taken from the zip;
+# .github/ is never touched (workflow files are changed by Claude directly).
+ANDROID = {
+  "pattern": r"^\d{4}-\d{2}-\d{2}_Davis_Basement_Android_App_v[\d.]+(_[A-Za-z0-9]+)?\.zip$",
+  "state_file": "android/DRIVE_VERSION",
+  "allowed_prefixes": ("android/",),
+  "allowed_files": ("privacy-policy.html",),
+  "blocked_suffixes": (".jks", ".keystore", ".p12", ".pem", ".pfx"),
 }
 
 
@@ -78,6 +91,45 @@ def download_file(service, file_id: str, dest: pathlib.Path) -> None:
     dest.write_bytes(buf.getvalue())
 
 
+def _ver(name: str) -> tuple:
+    m = re.search(r"[_-]v(\d+(?:\.\d+)*)", name)
+    return tuple(int(x) for x in m.group(1).split(".")) if m else ()
+
+
+def sync_android(service, repo_root: pathlib.Path) -> bool:
+    pat = re.compile(ANDROID["pattern"], re.IGNORECASE)
+    zips = [f for f in list_folder_files(service, CONFIG["folder_id"]) if pat.match(f["name"])]
+    if not zips:
+        print("Android: no app zip in Drive")
+        return False
+    newest = max(zips, key=_version_key)
+    state = repo_root / ANDROID["state_file"]
+    current = tuple(int(x) for x in state.read_text().strip().split(".")) if state.exists() else ()
+    if _ver(newest["name"]) <= current:
+        print(f"Android: {newest['name']} is not newer than {'.'.join(map(str, current))} - nothing to do")
+        return False
+    tmp = pathlib.Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "android_drop.zip"
+    download_file(service, newest["id"], tmp)
+    with zipfile.ZipFile(tmp) as z:
+        for info in z.infolist():
+            name = info.filename
+            if info.is_dir():
+                continue
+            if name.startswith("/") or ".." in pathlib.PurePosixPath(name).parts:
+                raise RuntimeError(f"Unsafe path in zip: {name}")
+            if name.lower().endswith(ANDROID["blocked_suffixes"]):
+                raise RuntimeError(f"Signing key or certificate in the zip, refusing: {name}")
+            if not (name.startswith(ANDROID["allowed_prefixes"]) or name in ANDROID["allowed_files"]):
+                print(f"Android: skipping {name} (outside android/)")
+                continue
+            target = _inside(repo_root, repo_root / name)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(z.read(info))
+    state.write_text(".".join(map(str, _ver(newest["name"]))) + "\n")
+    print(f"Android: unpacked {newest['name']}")
+    return True
+
+
 def main() -> int:
     repo_root = pathlib.Path(".").resolve()
     service = get_drive_service()
@@ -104,6 +156,12 @@ def main() -> int:
         target = repo_root / CONFIG["dest_path"]
         print(f"Syncing newest {newest['name']} -> {target}")
         download_file(service, newest["id"], target)
+
+    changed = sync_android(service, repo_root)
+    out = os.environ.get("GITHUB_OUTPUT")
+    if out:
+        with open(out, "a") as fh:
+            fh.write(f"android_changed={'true' if changed else 'false'}\n")
     return 0
 
 
